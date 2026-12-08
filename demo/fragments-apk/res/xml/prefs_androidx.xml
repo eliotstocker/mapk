@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto">
+
+  <androidx.preference.PreferenceCategory app:title="AndroidX General">
+    <androidx.preference.SwitchPreferenceCompat
+      app:key="ax_enabled"
+      app:title="Enable background sync"
+      app:summary="AndroidX SwitchPreferenceCompat"
+      app:defaultValue="true"/>
+    <androidx.preference.CheckBoxPreference
+      app:key="ax_verbose"
+      app:title="Verbose logging"
+      app:summary="AndroidX CheckBoxPreference"
+      app:defaultValue="false"/>
+  </androidx.preference.PreferenceCategory>
+
+  <androidx.preference.PreferenceCategory app:title="AndroidX Details">
+    <androidx.preference.ListPreference
+      app:key="ax_sync"
+      app:title="Sync interval"
+      app:useSimpleSummaryProvider="true"
+      app:entries="@array/sync_entries"
+      app:entryValues="@array/sync_values"
+      app:defaultValue="1h"/>
+    <androidx.preference.EditTextPreference
+      app:key="ax_username"
+      app:title="Display name"
+      app:useSimpleSummaryProvider="true"
+      app:defaultValue="mAPK User"/>
+    <androidx.preference.SeekBarPreference
+      app:key="ax_volume"
+      app:title="Cache size (MB)"
+      app:min="10"
+      android:max="100"
+      app:defaultValue="40"
+      app:showSeekBarValue="true"/>
+    <androidx.preference.Preference
+      app:key="ax_ping"
+      app:title="Test click action"
+      app:summary="Tap to log a preference click"/>
+  </androidx.preference.PreferenceCategory>
+</androidx.preference.PreferenceScreen>

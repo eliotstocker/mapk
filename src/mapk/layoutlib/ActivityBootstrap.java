@@ -580,8 +580,16 @@ public final class ActivityBootstrap {
 
     static void performStart(Instrumentation instr, Activity act) {
         invokeActivityMethod(act, "dispatchActivityPreStarted");
-        execFragmentsPendingActions(act);
+        FragmentController fc = getFragments(act);
+        if(fc != null) {
+            fc.noteStateNotSaved();
+            fc.execPendingActions();
+        }
         instr.callActivityOnStart(act);
+        if(fc != null) {
+            fc.dispatchStart();
+            fc.reportLoaderStart();
+        }
         invokeActivityMethod(act, "dispatchActivityPostStarted");
     }
 
@@ -591,8 +599,15 @@ public final class ActivityBootstrap {
 
     static void performResume(Instrumentation instr, Activity act) {
         invokeActivityMethod(act, "dispatchActivityPreResumed");
-        execFragmentsPendingActions(act);
+        FragmentController fc = getFragments(act);
+        if(fc != null) {
+            fc.execPendingActions();
+        }
         instr.callActivityOnResume(act);
+        if(fc != null) {
+            fc.dispatchResume();
+            fc.execPendingActions();
+        }
         invokeActivityMethod(act, "onPostResume");
         invokeActivityMethod(act, "dispatchActivityPostResumed");
     }
@@ -604,7 +619,14 @@ public final class ActivityBootstrap {
     }
 
     static void performStop(Instrumentation instr, Activity act) {
+        FragmentController fc = getFragments(act);
+        if(fc != null) {
+            fc.doLoaderStop(act.isChangingConfigurations());
+        }
         invokeActivityMethod(act, "dispatchActivityPreStopped");
+        if(fc != null) {
+            fc.dispatchStop();
+        }
         instr.callActivityOnStop(act);
         invokeActivityMethod(act, "dispatchActivityPostStopped");
     }
@@ -649,14 +671,15 @@ public final class ActivityBootstrap {
         }
     }
 
-    private static void execFragmentsPendingActions(Activity act) {
+    private static FragmentController getFragments(Activity act) {
         try {
             Object fragments = getActivityField(act, "mFragments");
             if(fragments instanceof FragmentController) {
-                ((FragmentController) fragments).execPendingActions();
+                return (FragmentController) fragments;
             }
         } catch(Exception ignored) {
         }
+        return null;
     }
 
     private static void invokeActivityMethod(Activity act, String name) {

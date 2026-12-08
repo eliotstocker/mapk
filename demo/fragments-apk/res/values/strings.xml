@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Fragments Demo</string>
+  <string name="platform_title">Platform Fragments</string>
+  <string name="androidx_title">AndroidX Fragments</string>
+
+  <string-array name="sync_entries">
+    <item>Every 15 minutes</item>
+    <item>Hourly</item>
+    <item>Daily</item>
+    <item>Manual only</item>
+  </string-array>
+  <string-array name="sync_values">
+    <item>15m</item>
+    <item>1h</item>
+    <item>1d</item>
+    <item>manual</item>
+  </string-array>
+</resources>

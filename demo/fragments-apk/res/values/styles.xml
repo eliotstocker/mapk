@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.FragmentsDemo.Platform" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:colorPrimary">#0F766E</item>
+    <item name="android:colorPrimaryDark">#115E59</item>
+    <item name="android:colorAccent">#0D9488</item>
+  </style>
+
+  <style name="Theme.FragmentsDemo.AndroidX" parent="Theme.AppCompat.Light.NoActionBar">
+    <item name="colorPrimary">#1D4ED8</item>
+    <item name="colorPrimaryDark">#1E40AF</item>
+    <item name="colorAccent">#2563EB</item>
+  </style>
+</resources>

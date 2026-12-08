@@ -41,6 +41,7 @@ public final class LayoutlibPatcher {
     private static final String SPLASH_MANAGER_ENTRY = "android/window/SplashScreen$SplashScreenManagerGlobal.class";
     private static final String SPLASH_IMPL_ENTRY = "android/window/SplashScreen$SplashScreenImpl.class";
     private static final String KEY_CHARACTER_MAP_ENTRY = "android/view/KeyCharacterMap.class";
+    private static final String DISPLAY_ENTRY = "android/view/Display.class";
     private static final String IR2J_CONVERTER_ENTRY = "com/googlecode/d2j/converter/IR2JConverter.class";
     private static final String MQ_BRIDGE = "mapk/layoutlib/MessageQueueBridge";
     private static final String AT_BRIDGE = "mapk/layoutlib/AudioTrackBridge";
@@ -99,6 +100,7 @@ public final class LayoutlibPatcher {
             patchEnvironment(zf, outDir);
             patchSplashScreen(zf, outDir);
             patchKeyCharacterMap(zf, outDir);
+            patchDisplay(zf, outDir);
         }
     }
 
@@ -389,6 +391,38 @@ public final class LayoutlibPatcher {
         }
         writeClass(outDir, BRIDGE_WINDOW_SESSION_ENTRY, cw.toByteArray());
         System.out.println("Patched BridgeWindowSession (host insets, disable soft keyboard).");
+    }
+
+    private static void patchDisplay(ZipFile zf, File outDir) throws Exception {
+        byte[] rawBytes = readEntry(zf, DISPLAY_ENTRY);
+        ClassReader cr = new ClassReader(rawBytes);
+        ClassWriter cw = new ClassWriter(0);
+        boolean[] patched = {false};
+        ClassVisitor cv = new ClassVisitor(Opcodes.ASM9, cw) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String desc,
+                    String signature, String[] exceptions) {
+                if("getFrameRateVelocityMapping".equals(name) && "()Ljava/util/List;".equals(desc)) {
+                    //avoid NPE when layoutlib DisplayInfo leaves frameRateVelocityMapping null
+                    MethodVisitor mv = super.visitMethod(access, name, desc, signature, exceptions);
+                    mv.visitCode();
+                    mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/util/Collections", "emptyList",
+                        "()Ljava/util/List;", false);
+                    mv.visitInsn(Opcodes.ARETURN);
+                    mv.visitMaxs(1, 1);
+                    mv.visitEnd();
+                    patched[0] = true;
+                    return null;
+                }
+                return super.visitMethod(access, name, desc, signature, exceptions);
+            }
+        };
+        cr.accept(cv, 0);
+        if(!patched[0]) {
+            throw new IllegalStateException("Method getFrameRateVelocityMapping() not found in " + DISPLAY_ENTRY);
+        }
+        writeClass(outDir, DISPLAY_ENTRY, cw.toByteArray());
+        System.out.println("Patched Display.getFrameRateVelocityMapping -> emptyList.");
     }
 
     private static void patchDisplayManagerGlobal(ZipFile zf, File outDir) throws Exception {

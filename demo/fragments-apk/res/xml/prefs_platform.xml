@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <PreferenceCategory android:title="Platform General">
+    <SwitchPreference
+      android:key="plat_enabled"
+      android:title="Enable background sync"
+      android:summary="Platform SwitchPreference"
+      android:defaultValue="true"/>
+    <CheckBoxPreference
+      android:key="plat_verbose"
+      android:title="Verbose logging"
+      android:summary="Platform CheckBoxPreference"
+      android:defaultValue="false"/>
+  </PreferenceCategory>
+
+  <PreferenceCategory android:title="Platform Details">
+    <ListPreference
+      android:key="plat_sync"
+      android:title="Sync interval"
+      android:summary="%s"
+      android:entries="@array/sync_entries"
+      android:entryValues="@array/sync_values"
+      android:defaultValue="1h"/>
+    <EditTextPreference
+      android:key="plat_username"
+      android:title="Display name"
+      android:summary="Tap to edit"
+      android:defaultValue="mAPK User"/>
+    <Preference
+      android:key="plat_ping"
+      android:title="Test click action"
+      android:summary="Tap to log a preference click"/>
+  </PreferenceCategory>
+</PreferenceScreen>
