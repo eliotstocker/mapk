@@ -213,7 +213,7 @@ fi
 if [ -f native/MapkHostApp.m ]; then
     echo "Compiling native/mapk-host..."
     clang -fobjc-arc -arch arm64 \
-        -framework Cocoa -framework UniformTypeIdentifiers \
+        -framework Cocoa -framework Security -framework UniformTypeIdentifiers \
         native/MapkHostApp.m -o native/mapk-host
 fi
 

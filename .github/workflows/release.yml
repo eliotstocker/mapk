@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing release tag to build & upload macOS assets for (e.g. v1.0.1); leave blank for semantic-release'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -17,6 +22,7 @@ concurrency:
 jobs:
   release:
     name: Semantic Release
+    if: github.event_name != 'workflow_dispatch' || inputs.release_tag == ''
     runs-on: ubuntu-latest
     outputs:
       new_release_published: ${{ steps.semantic.outputs.new_release_published }}
@@ -43,8 +49,12 @@ jobs:
   macos:
     name: Build & Upload mAPK.app (macOS arm64)
     needs: release
-    if: needs.release.outputs.new_release_published == 'true'
-    runs-on: macos-26
+    if: >-
+      !cancelled() && (
+        (needs.release.result == 'success' && needs.release.outputs.new_release_published == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+      )
+    runs-on: macos-15
     permissions:
       contents: write
 
@@ -52,7 +62,25 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.new_release_git_tag }}
+          ref: ${{ inputs.release_tag || needs.release.outputs.new_release_git_tag }}
+
+      - name: Select Xcode 26 SDK
+        shell: bash
+        run: |
+          XCODE_26="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$XCODE_26" ]; then
+            echo "Error: Xcode 26 not found on runner" >&2
+            ls -la /Applications
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_26/Contents/Developer"
+          xcodebuild -version
+          SDK_VER="$(xcrun --show-sdk-version)"
+          echo "Using macOS SDK $SDK_VER ($(xcrun --show-sdk-path))"
+          case "$SDK_VER" in
+            26.*) ;;
+            *) echo "Error: expected macOS 26.x SDK, got $SDK_VER" >&2; exit 1 ;;
+          esac
 
       - name: Cache downloaded runtime dependencies
         uses: actions/cache@v4
@@ -62,7 +90,16 @@ jobs:
 
       - name: Build mAPK
         shell: bash
-        run: ./build.sh
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: |
+          ./build.sh
+          SDK_LINKED="$(otool -l native/mapk-host | awk '/cmd LC_BUILD_VERSION/{f=1} f && $1=="sdk"{print $2; exit}')"
+          echo "native/mapk-host linked SDK: $SDK_LINKED"
+          case "$SDK_LINKED" in
+            26.*) ;;
+            *) echo "Error: expected native/mapk-host linked against macOS 26.x SDK, got $SDK_LINKED" >&2; exit 1 ;;
+          esac
 
       - name: Smoke test runtime
         shell: bash
@@ -72,7 +109,9 @@ jobs:
         shell: bash
         env:
           APP_VERSION: ${{ needs.release.outputs.new_release_version }}
+          RELEASE_TAG: ${{ inputs.release_tag || needs.release.outputs.new_release_git_tag }}
         run: |
+          APP_VERSION="${APP_VERSION:-${RELEASE_TAG#v}}"
           rm -rf dist
           mkdir -p dist
           ./mapk setup --out dist
@@ -91,7 +130,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.release.outputs.new_release_git_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag || needs.release.outputs.new_release_git_tag }}
         run: |
           gh release upload "$RELEASE_TAG" \
             dist/mAPK-macos-arm64.zip \

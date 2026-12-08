@@ -1,4 +1,6 @@
 #import <Cocoa/Cocoa.h>
+#import <Security/Authorization.h>
+#import <Security/AuthorizationTags.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <stdio.h>
 
@@ -218,6 +220,133 @@ static NSString *resolveHostRuntimeRoot(void) {
         return configured;
     }
     return nil;
+}
+
+static NSString *const kCliLinkDir = @"/usr/local/bin";
+static NSString *const kCliLinkPath = @"/usr/local/bin/mapk";
+
+static NSString *resolveEmbeddedCliPath(void) {
+    NSString *runtimeRoot = resolveHostRuntimeRoot();
+    if(runtimeRoot == nil || runtimeRoot.length < 1) {
+        return nil;
+    }
+    NSString *cliPath = [[runtimeRoot stringByAppendingPathComponent:@"mapk"] stringByStandardizingPath];
+    if(![[NSFileManager defaultManager] isExecutableFileAtPath:cliPath]) {
+        return nil;
+    }
+    return cliPath;
+}
+
+static BOOL isCliInstalledAtPath(NSString *linkPath, NSString *targetPath) {
+    if(linkPath == nil || targetPath == nil) {
+        return NO;
+    }
+    NSString *dest = [[NSFileManager defaultManager] destinationOfSymbolicLinkAtPath:linkPath error:nil];
+    if(dest == nil) {
+        return NO;
+    }
+    if(![dest isAbsolutePath]) {
+        dest = [[linkPath stringByDeletingLastPathComponent] stringByAppendingPathComponent:dest];
+    }
+    return [[dest stringByStandardizingPath] isEqualToString:[targetPath stringByStandardizingPath]];
+}
+
+static BOOL runPrivilegedShellCommand(NSString *prompt, NSString *shellCmd, NSString *arg1,
+        NSString **outError, BOOL *outCanceled) {
+    if(outError != NULL) {
+        *outError = nil;
+    }
+    if(outCanceled != NULL) {
+        *outCanceled = NO;
+    }
+
+    AuthorizationRef authRef = NULL;
+    OSStatus status = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment,
+        kAuthorizationFlagDefaults, &authRef);
+    if(status != errAuthorizationSuccess || authRef == NULL) {
+        if(outError != NULL) {
+            *outError = [NSString stringWithFormat:@"AuthorizationCreate failed (%d)", (int)status];
+        }
+        return NO;
+    }
+
+    AuthorizationItem right = { kAuthorizationRightExecute, 0, NULL, 0 };
+    AuthorizationRights rights = { 1, &right };
+
+    const char *promptUtf8 = (prompt != nil && prompt.length > 0) ? [prompt UTF8String] : NULL;
+    AuthorizationItem envItem = {
+        kAuthorizationEnvironmentPrompt,
+        promptUtf8 != NULL ? strlen(promptUtf8) : 0,
+        (void *)promptUtf8,
+        0
+    };
+    AuthorizationEnvironment env = { promptUtf8 != NULL ? 1U : 0U, promptUtf8 != NULL ? &envItem : NULL };
+
+    //triggers native macOS Touch ID / Apple Watch / password prompt with mAPK's app identity
+    AuthorizationFlags flags = kAuthorizationFlagDefaults
+        | kAuthorizationFlagInteractionAllowed
+        | kAuthorizationFlagPreAuthorize
+        | kAuthorizationFlagExtendRights;
+    status = AuthorizationCopyRights(authRef, &rights, &env, flags, NULL);
+    if(status == errAuthorizationCanceled) {
+        AuthorizationFree(authRef, kAuthorizationFlagDefaults);
+        if(outCanceled != NULL) {
+            *outCanceled = YES;
+        }
+        return NO;
+    }
+    if(status != errAuthorizationSuccess) {
+        AuthorizationFree(authRef, kAuthorizationFlagDefaults);
+        if(outError != NULL) {
+            *outError = [NSString stringWithFormat:@"Administrator authorization failed (%d)", (int)status];
+        }
+        return NO;
+    }
+
+    char *cmdDup = strdup([shellCmd UTF8String]);
+    char *arg1Dup = (arg1 != nil) ? strdup([arg1 UTF8String]) : NULL;
+    char *argv[5];
+    argv[0] = (char *)"-c";
+    argv[1] = cmdDup;
+    argv[2] = (char *)"mapk";
+    argv[3] = arg1Dup;
+    argv[4] = NULL;
+
+    FILE *commPipe = NULL;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    status = AuthorizationExecuteWithPrivileges(authRef, "/bin/sh",
+        kAuthorizationFlagDefaults, argv, &commPipe);
+#pragma clang diagnostic pop
+
+    free(cmdDup);
+    free(arg1Dup);
+
+    NSMutableString *output = [NSMutableString string];
+    if(commPipe != NULL) {
+        char buf[512];
+        while(fgets(buf, sizeof(buf), commPipe) != NULL) {
+            [output appendString:[NSString stringWithUTF8String:buf]];
+        }
+        fclose(commPipe);
+    }
+
+    AuthorizationFree(authRef, kAuthorizationFlagDefaults);
+
+    if(status != errAuthorizationSuccess) {
+        if(outError != NULL) {
+            *outError = [NSString stringWithFormat:@"Privileged command failed (%d)", (int)status];
+        }
+        return NO;
+    }
+    if([output containsString:@"__MAPK_OK__"]) {
+        return YES;
+    }
+    if(outError != NULL) {
+        NSString *trimmed = [output stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        *outError = (trimmed.length > 0) ? trimmed : @"Command did not complete successfully";
+    }
+    return NO;
 }
 
 static NSString *resolveHostJavaHome(NSString *runtimeRoot) {
@@ -731,6 +860,8 @@ static NSString *resolveLicensesDir(NSString *runtimeRoot) {
     [appMenu addItemWithTitle:@"About mAPK" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
     [appMenu addItemWithTitle:@"Open Source Licenses..." action:@selector(onShowLicenses:) keyEquivalent:@""];
     [appMenu addItem:[NSMenuItem separatorItem]];
+    [appMenu addItemWithTitle:@"Install CLI Tools..." action:@selector(onInstallCliTools:) keyEquivalent:@""];
+    [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:@"Quit mAPK" action:@selector(terminate:) keyEquivalent:@"q"];
     [appItem setSubmenu:appMenu];
 
@@ -762,6 +893,133 @@ static NSString *resolveLicensesDir(NSString *runtimeRoot) {
         _licensesController = [[MapkLicensesController alloc] init];
     }
     [_licensesController show];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if(item.action == @selector(onInstallCliTools:)) {
+        NSString *cliPath = resolveEmbeddedCliPath();
+        item.state = (cliPath != nil && isCliInstalledAtPath(kCliLinkPath, cliPath))
+            ? NSControlStateValueOn
+            : NSControlStateValueOff;
+        return (cliPath != nil);
+    }
+    return YES;
+}
+
+- (void)onInstallCliTools:(id)sender {
+    (void)sender;
+    NSString *cliPath = resolveEmbeddedCliPath();
+    if(cliPath == nil) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = @"CLI tool not found";
+        alert.informativeText = @"Could not locate the bundled mAPK CLI inside this app.";
+        [alert runModal];
+        return;
+    }
+
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if(isCliInstalledAtPath(kCliLinkPath, cliPath)) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleInformational;
+        alert.messageText = @"CLI Tools Already Installed";
+        alert.informativeText = [NSString stringWithFormat:@"mapk is already linked at %@.", kCliLinkPath];
+        [alert addButtonWithTitle:@"OK"];
+        [alert addButtonWithTitle:@"Remove Symlink"];
+        if([alert runModal] != NSAlertSecondButtonReturn) {
+            return;
+        }
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *rmErr = nil;
+            BOOL ok = [[NSFileManager defaultManager] removeItemAtPath:kCliLinkPath error:&rmErr];
+            NSString *errMsg = nil;
+            BOOL canceled = NO;
+            if(!ok) {
+                ok = runPrivilegedShellCommand(
+                    @"mAPK wants to remove the 'mapk' CLI symlink from /usr/local/bin.\n\n",
+                    @"rm -f /usr/local/bin/mapk 2>&1 && echo __MAPK_OK__",
+                    nil, &errMsg, &canceled);
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if(canceled) {
+                    return;
+                }
+                NSAlert *res = [[NSAlert alloc] init];
+                if(ok) {
+                    res.alertStyle = NSAlertStyleInformational;
+                    res.messageText = @"CLI Tools Removed";
+                    res.informativeText = [NSString stringWithFormat:@"Removed %@.", kCliLinkPath];
+                } else {
+                    res.alertStyle = NSAlertStyleWarning;
+                    res.messageText = @"Could not remove CLI tools";
+                    res.informativeText = errMsg ?: rmErr.localizedDescription ?: @"Unknown error";
+                }
+                [res runModal];
+            });
+        });
+        return;
+    }
+
+    if([fm attributesOfItemAtPath:kCliLinkPath error:nil] != nil) {
+        NSAlert *confirm = [[NSAlert alloc] init];
+        confirm.alertStyle = NSAlertStyleWarning;
+        confirm.messageText = @"Replace Existing Command?";
+        confirm.informativeText = [NSString stringWithFormat:
+            @"%@ already exists. Replace it with a symlink to the bundled mAPK CLI?", kCliLinkPath];
+        [confirm addButtonWithTitle:@"Replace"];
+        [confirm addButtonWithTitle:@"Cancel"];
+        if([confirm runModal] != NSAlertFirstButtonReturn) {
+            return;
+        }
+    }
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSFileManager *bgFm = [NSFileManager defaultManager];
+        NSError *fsErr = nil;
+        BOOL ok = YES;
+        if(![bgFm fileExistsAtPath:kCliLinkDir]) {
+            ok = [bgFm createDirectoryAtPath:kCliLinkDir
+                 withIntermediateDirectories:YES
+                                  attributes:nil
+                                       error:&fsErr];
+        }
+        if(ok && [bgFm attributesOfItemAtPath:kCliLinkPath error:nil] != nil) {
+            ok = [bgFm removeItemAtPath:kCliLinkPath error:&fsErr];
+        }
+        if(ok) {
+            ok = [bgFm createSymbolicLinkAtPath:kCliLinkPath
+                            withDestinationPath:cliPath
+                                          error:&fsErr];
+        }
+
+        NSString *errMsg = nil;
+        BOOL canceled = NO;
+        if(!ok) {
+            ok = runPrivilegedShellCommand(
+                @"mAPK wants to install the 'mapk' CLI symlink in /usr/local/bin.\n\n",
+                @"mkdir -p /usr/local/bin && ln -sf \"$1\" /usr/local/bin/mapk 2>&1 && echo __MAPK_OK__",
+                cliPath, &errMsg, &canceled);
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if(canceled) {
+                return;
+            }
+            NSAlert *res = [[NSAlert alloc] init];
+            if(ok) {
+                res.alertStyle = NSAlertStyleInformational;
+                res.messageText = @"CLI Tools Installed";
+                res.informativeText = [NSString stringWithFormat:
+                    @"Linked %@ to the bundled mAPK CLI.\n\nYou can now run 'mapk' from Terminal.",
+                    kCliLinkPath];
+            } else {
+                res.alertStyle = NSAlertStyleWarning;
+                res.messageText = @"Could not install CLI tools";
+                res.informativeText = errMsg ?: fsErr.localizedDescription ?: @"Unknown error";
+            }
+            [res runModal];
+        });
+    });
 }
 
 - (NSTextField *)makeLabel:(NSString *)text
