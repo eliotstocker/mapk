@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <filter id="ground-blur" x="-20%" y="-80%" width="140%" height="260%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="tape-shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#5c4222" flood-opacity="0.22"/>
+    </filter>
+    <linearGradient id="lid-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3e4cc"/>
+      <stop offset="100%" stop-color="#e3cba6"/>
+    </linearGradient>
+    <linearGradient id="front-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e0c39a"/>
+      <stop offset="72%" stop-color="#d4b384"/>
+      <stop offset="100%" stop-color="#c8a270"/>
+    </linearGradient>
+    <linearGradient id="fold-highlight-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fff6e8" stop-opacity="0"/>
+      <stop offset="6%" stop-color="#fff6e8" stop-opacity="0.65"/>
+      <stop offset="94%" stop-color="#fff6e8" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#fff6e8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="tape-top-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fcf7ee" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#efe3cd" stop-opacity="0.90"/>
+    </linearGradient>
+    <linearGradient id="tape-front-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3e8d4" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#e6d6bc" stop-opacity="0.88"/>
+    </linearGradient>
+    <clipPath id="box-clip">
+      <path d="M196,134 Q206,116 228,116 L796,116 Q818,116 828,134 L883.5,233.5 Q896,256 896,282 L896,860 Q896,892 864,892 L160,892 Q128,892 128,860 L128,282 Q128,256 140.5,233.5 Z"/>
+    </clipPath>
+    <clipPath id="legs-clip">
+      <path d="M150,406 C172,418 190,425 206,425 C220,425 231,416 244,416 C257,416 268,425 282,425 C298,425 316,418 338,406 L338,512 L150,512 Z"/>
+    </clipPath>
+  </defs>
+
+  <ellipse cx="512" cy="906" rx="374" ry="26" fill="#0f172a" opacity="0.20" filter="url(#ground-blur)"/>
+
+  <g clip-path="url(#box-clip)">
+    <rect x="120" y="110" width="784" height="147" fill="url(#lid-grad)"/>
+    <rect x="120" y="256" width="784" height="642" fill="url(#front-grad)"/>
+
+    <rect x="128" y="255.25" width="768" height="2.5" fill="url(#fold-highlight-grad)"/>
+    <line x1="512" y1="117" x2="512" y2="255" stroke="#b59062" stroke-width="2" stroke-opacity="0.35"/>
+
+    <path fill="url(#tape-top-grad)" stroke="#d3bd9b" stroke-width="1.5" stroke-opacity="0.6"
+          d="M458,116 L566,116 L578,256 L446,256 Z"/>
+    <path fill="url(#tape-front-grad)" stroke="#cbb28c" stroke-width="1.5" stroke-opacity="0.6" filter="url(#tape-shadow)"
+          d="M446,256 L578,256 L578,318 Q578,326 570,326 L454,326 Q446,326 446,318 Z"/>
+    <line x1="447" y1="256" x2="577" y2="256" stroke="#ffffff" stroke-width="2" stroke-opacity="0.55"/>
+  </g>
+
+  <path fill="none" stroke="#b89566" stroke-width="2" stroke-opacity="0.48"
+        d="M196,134 Q206,116 228,116 L796,116 Q818,116 828,134 L883.5,233.5 Q896,256 896,282 L896,860 Q896,892 864,892 L160,892 Q128,892 128,860 L128,282 Q128,256 140.5,233.5 Z"/>
+
+  <g transform="translate(332, 356) scale(0.74)">
+    <path fill="#2c2f36" d="M247,94 C242,56 271,21 316,22 C321,60 292,95 247,94 Z"/>
+    <line fill="none" stroke="#2c2f36" stroke-width="11.5" stroke-linecap="round" x1="121" y1="65" x2="160" y2="127"/>
+    <line fill="none" stroke="#2c2f36" stroke-width="11.5" stroke-linecap="round" x1="367" y1="65" x2="328" y2="127"/>
+    <path fill="#2c2f36" fill-rule="evenodd" d="
+      M91.5,219.5
+      C103,164 134,125 170,115
+      C195,108 212,113 226,118
+      C235,121 240,121.5 244,121.5
+      C248,121.5 253,121 262,118
+      C276,113 293,108 318,115
+      C354,125 385,164 396.5,219.5
+      L91.5,219.5 Z
+      M195,174 C195,167.92 190.08,163 184,163 C177.92,163 173,167.92 173,174 C173,180.08 177.92,185 184,185 C190.08,185 195,180.08 195,174 Z
+      M315,174 C315,167.92 310.08,163 304,163 C297.92,163 293,167.92 293,174 C293,180.08 297.92,185 304,185 C310.08,185 315,180.08 315,174 Z
+    "/>
+    <path fill="#2c2f36" d="
+      M88.5,233.5
+      L399.5,233.5
+      C401.5,248 401.5,264 399.5,278
+      L383,279
+      L380,294
+      C374,297 368,299.5 364,299.5
+      C361,299.5 356,295.5 351,292
+      C345,296 340,300 340,304
+      C340,306 343,310 346,314
+      C345,321 344,327 342,331
+      L340,333
+      L327,335
+      C325,337 324.5,342 325.5,351
+      C327,353 329,354 333,354.5
+      L339,355
+      C343,360 346.5,365 346.5,370
+      C346.5,374 343.5,378 340,382
+      L341,388
+      C328,399 306,411 284,411
+      C268,411 256,402 244,402
+      C232,402 220,411 204,411
+      C174,411 142,388 120,356
+      C96,321 83,274 88.5,233.5 Z
+    "/>
+    <rect fill="none" stroke="#2c2f36" stroke-width="12" x="26" y="237" width="41" height="130" rx="20.5" ry="20.5"/>
+    <rect fill="none" stroke="#2c2f36" stroke-width="12" x="421" y="237" width="41" height="130" rx="20.5" ry="20.5"/>
+    <g clip-path="url(#legs-clip)">
+      <rect fill="none" stroke="#2c2f36" stroke-width="12" x="178" y="388" width="43" height="98" rx="21.5" ry="21.5"/>
+      <rect fill="none" stroke="#2c2f36" stroke-width="12" x="267" y="388" width="43" height="98" rx="21.5" ry="21.5"/>
+    </g>
+  </g>
+
+  <text x="518" y="818" text-anchor="middle"
+        font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', 'Helvetica Neue', sans-serif"
+        font-size="68" font-weight="800" letter-spacing="10"
+        fill="#2c2f36" fill-opacity="0.82">APK</text>
+</svg>

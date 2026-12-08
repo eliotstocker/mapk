@@ -1,0 +1,16 @@
+.DS_Store
+build/
+dist/
+libs/
+installed/
+native/*.dylib
+native/mapk-launcher
+native/mapk-host
+demo/_work/
+demo/out/
+tests/out/
+*.class
+__pycache__/
+hs_err_pid*.log
+Icon[]
+.openidea/

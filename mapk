@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="$0"
+while [ -L "$SOURCE" ]; do
+    TARGET="$(readlink "$SOURCE")"
+    if [[ "$TARGET" = /* ]]; then
+        SOURCE="$TARGET"
+    else
+        SOURCE="$(dirname "$SOURCE")/$TARGET"
+    fi
+done
+DIR="$(cd "$(dirname "$SOURCE")" && pwd)"
+resolve_java_home() {
+    if [ -n "${MAPK_JAVA_HOME:-}" ] && [ -x "$MAPK_JAVA_HOME/bin/java" ]; then
+        echo "$MAPK_JAVA_HOME"
+        return 0
+    fi
+    if [ -x "$DIR/libs/jre/bin/java" ]; then
+        echo "$DIR/libs/jre"
+        return 0
+    fi
+    if [ -x "$DIR/libs/jdk/Contents/Home/bin/java" ]; then
+        echo "$DIR/libs/jdk/Contents/Home"
+        return 0
+    fi
+    local jh=""
+    jh="$(/usr/libexec/java_home -v 21 --failfast 2>/dev/null || true)"
+    if [ -n "$jh" ] && [ -x "$jh/bin/java" ]; then
+        echo "$jh"
+        return 0
+    fi
+    for cand in \
+        "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home" \
+        "/usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"; do
+        if [ -x "$cand/bin/java" ]; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    jh="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+    if [ -n "$jh" ] && [ -x "$jh/bin/java" ]; then
+        echo "$jh"
+        return 0
+    fi
+    return 1
+}
+JAVA_HOME="$(resolve_java_home)"
+
+JAVA_ARGS=()
+if [ -n "${MAPK_APP_NAME:-}" ]; then
+    JAVA_ARGS+=("-Xdock:name=$MAPK_APP_NAME")
+fi
+if [ -n "${MAPK_APP_ICON:-}" ] && [ -f "$MAPK_APP_ICON" ]; then
+    JAVA_ARGS+=("-Xdock:icon=$MAPK_APP_ICON")
+fi
+
+OPENS_ARGS=(
+    "--add-opens=java.base/java.lang=ALL-UNNAMED"
+    "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED"
+    "--add-opens=java.base/java.math=ALL-UNNAMED"
+    "--add-opens=java.base/java.util=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.concurrent.locks=ALL-UNNAMED"
+    "--add-opens=java.base/java.io=ALL-UNNAMED"
+    "--add-opens=java.base/java.nio=ALL-UNNAMED"
+    "--add-opens=java.base/java.nio.charset=ALL-UNNAMED"
+    "--add-opens=java.base/java.time=ALL-UNNAMED"
+    "--add-opens=java.base/java.net=ALL-UNNAMED"
+    "--add-opens=java.base/java.text=ALL-UNNAMED"
+    "--add-opens=java.base/java.security=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.regex=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.zip=ALL-UNNAMED"
+    "--add-opens=java.base/java.util.function=ALL-UNNAMED"
+    "--add-opens=java.sql/java.sql=ALL-UNNAMED"
+)
+
+if [ "${1:-}" = "--legacy" ] || [ "${1:-}" = "--swing" ]; then
+    shift
+    exec "$JAVA_HOME/bin/java" \
+        -Dsun.java2d.metal=true \
+        -Dapple.laf.useScreenMenuBar=true \
+        -Dapple.awt.application.appearance=system \
+        -Djava.library.path="$DIR/native" \
+        "${OPENS_ARGS[@]}" \
+        ${JAVA_ARGS[@]+"${JAVA_ARGS[@]}"} \
+        -cp "$DIR/build/classes:$DIR/build/android-stubs.jar:$DIR/libs/dex2jar/*:$DIR/libs/sqlite-jdbc.jar" \
+        mapk.Main "$@"
+fi
+
+if [ "${1:-}" = "--layoutlib" ]; then
+    shift
+fi
+
+exec "$JAVA_HOME/bin/java" \
+    -Dsun.java2d.metal=true \
+    -Dapple.laf.useScreenMenuBar=true \
+    -Dapple.awt.application.appearance=system \
+    -Djava.library.path="$DIR/native" \
+    "${OPENS_ARGS[@]}" \
+    ${JAVA_ARGS[@]+"${JAVA_ARGS[@]}"} \
+    -cp "$DIR/build/layoutlib-classes:$DIR/libs/layoutlib/*:$DIR/build/classes:$DIR/build/android-stubs.jar:$DIR/libs/dex2jar/*:$DIR/libs/sqlite-jdbc.jar" \
+    mapk.layoutlib.LayoutlibMain "$@"

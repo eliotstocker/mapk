@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:background="#FFFFFF">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:padding="8dp"
+    android:background="#F1F5F9">
+
+    <Button
+      android:id="@+id/btnBack"
+      android:layout_width="wrap_content"
+      android:layout_height="36dp"
+      android:text="Back"
+      android:layout_marginRight="4dp"/>
+
+    <Button
+      android:id="@+id/btnReload"
+      android:layout_width="wrap_content"
+      android:layout_height="36dp"
+      android:text="Reload"
+      android:layout_marginRight="6dp"/>
+
+    <EditText
+      android:id="@+id/urlInput"
+      android:layout_width="0dp"
+      android:layout_height="36dp"
+      android:layout_weight="1"
+      android:hint="Enter URL (e.g. https://example.com)"
+      android:singleLine="true"
+      android:inputType="textUri"
+      android:layout_marginRight="6dp"/>
+
+    <Button
+      android:id="@+id/btnGo"
+      android:layout_width="wrap_content"
+      android:layout_height="36dp"
+      android:text="Go"
+      android:layout_marginRight="4dp"/>
+
+    <Button
+      android:id="@+id/btnHome"
+      android:layout_width="wrap_content"
+      android:layout_height="36dp"
+      android:text="Home"/>
+  </LinearLayout>
+
+  <WebView
+    android:id="@+id/webView"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"/>
+</LinearLayout>

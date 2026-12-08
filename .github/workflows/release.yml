@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Semantic Release
+    runs-on: ubuntu-latest
+    outputs:
+      new_release_published: ${{ steps.semantic.outputs.new_release_published }}
+      new_release_version: ${{ steps.semantic.outputs.new_release_version }}
+      new_release_git_tag: ${{ steps.semantic.outputs.new_release_git_tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Release (version bump + GitHub release + CHANGELOG.md)
+        id: semantic
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          extra_plugins: |
+            @semantic-release/changelog
+            @semantic-release/git
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  macos:
+    name: Build & Upload mAPK.app (macOS arm64)
+    needs: release
+    if: needs.release.outputs.new_release_published == 'true'
+    runs-on: macos-26
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.new_release_git_tag }}
+
+      - name: Cache downloaded runtime dependencies
+        uses: actions/cache@v4
+        with:
+          path: libs
+          key: libs-macos-arm64-${{ hashFiles('build.sh') }}
+
+      - name: Build mAPK
+        shell: bash
+        run: ./build.sh
+
+      - name: Smoke test runtime
+        shell: bash
+        run: ./mapk verify tests/fixtures/little-music-player-2.13.apk
+
+      - name: Package standalone mAPK.app
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.release.outputs.new_release_version }}
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          ./mapk setup --out dist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" \
+            dist/mAPK.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/mAPK.app
+          codesign --verify --deep dist/mAPK.app
+          dist/mAPK.app/Contents/MacOS/mAPK --check-config
+          dist/mAPK.app/Contents/Resources/runtime/mapk verify tests/fixtures/little-music-player-2.13.apk
+          ditto -c -k --keepParent dist/mAPK.app dist/mAPK-macos-arm64.zip
+          (cd dist && shasum -a 256 mAPK-macos-arm64.zip > SHA256SUMS.txt)
+          ls -lh dist/mAPK-macos-arm64.zip dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.release.outputs.new_release_git_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            dist/mAPK-macos-arm64.zip \
+            dist/SHA256SUMS.txt \
+            --clobber

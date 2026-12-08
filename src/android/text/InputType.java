@@ -1,0 +1,9 @@
+package android.text;
+
+public interface InputType {
+    int TYPE_CLASS_TEXT = 0x00000001;
+    int TYPE_CLASS_NUMBER = 0x00000002;
+    int TYPE_TEXT_FLAG_MULTI_LINE = 0x00020000;
+    int TYPE_TEXT_VARIATION_URI = 0x00000010;
+    int TYPE_TEXT_VARIATION_PASSWORD = 0x00000080;
+}
